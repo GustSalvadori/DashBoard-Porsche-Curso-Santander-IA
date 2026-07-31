@@ -1,0 +1,2180 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#000000" />
+<title>Porsche Analytics | Painel de Vendas</title>
+
+<!-- ===================== FONTE (INTER) ===================== -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+<!-- ===================== DATATABLES CSS (CDN) ===================== -->
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
+
+<style>
+/* ======================================================================
+   DESIGN TOKENS
+   ====================================================================== */
+:root{
+  --black:            #000000;
+  --black-soft:        #0b0b0c;
+  --black-elevated:    #121213;
+  --porsche-red:       #C7001E;
+  --porsche-red-dim:   #8a0016;
+  --porsche-red-glow:  rgba(199,0,30,0.45);
+  --glass-bg:          rgba(255,255,255,0.045);
+  --glass-bg-strong:   rgba(255,255,255,0.07);
+  --glass-border:      rgba(255,255,255,0.09);
+  --text-primary:      #F5F5F5;
+  --text-secondary:    #9a9a9e;
+  --text-muted:        #6b6b6f;
+  --radius-lg:         18px;
+  --radius-md:         12px;
+  --radius-sm:         8px;
+  --shadow-soft:       0 8px 30px rgba(0,0,0,0.45);
+  --transition-fast:   180ms cubic-bezier(.4,0,.2,1);
+  --transition-med:    360ms cubic-bezier(.4,0,.2,1);
+}
+
+*,*::before,*::after{ box-sizing:border-box; }
+html{ scroll-behavior:smooth; }
+
+body{
+  margin:0;
+  min-height:100vh;
+  font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;
+  background:
+    radial-gradient(ellipse 900px 500px at 15% -10%, rgba(199,0,30,0.16), transparent 60%),
+    radial-gradient(ellipse 700px 500px at 100% 0%, rgba(199,0,30,0.08), transparent 55%),
+    var(--black);
+  color:var(--text-primary);
+  overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+
+::selection{ background:var(--porsche-red); color:#fff; }
+
+/* Scrollbar styling */
+::-webkit-scrollbar{ width:10px; height:10px; }
+::-webkit-scrollbar-track{ background:var(--black-soft); }
+::-webkit-scrollbar-thumb{ background:#2a2a2c; border-radius:10px; }
+::-webkit-scrollbar-thumb:hover{ background:var(--porsche-red-dim); }
+
+/* ======================================================================
+   UTILITÁRIOS
+   ====================================================================== */
+.glass{
+  background:var(--glass-bg);
+  border:1px solid var(--glass-border);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border-radius:var(--radius-lg);
+  box-shadow:var(--shadow-soft);
+}
+
+.fade-in{ animation: fadeIn 620ms cubic-bezier(.4,0,.2,1) both; }
+@keyframes fadeIn{
+  from{ opacity:0; transform:translateY(14px); }
+  to{ opacity:1; transform:translateY(0); }
+}
+
+button, select, input{ font-family:inherit; }
+
+/* ======================================================================
+   TOPBAR + LINHA-ASSINATURA (elemento de assinatura visual)
+   ====================================================================== */
+.topbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:20px clamp(18px,4vw,48px);
+  position:sticky;
+  top:0;
+  z-index:50;
+  background:rgba(0,0,0,0.72);
+  backdrop-filter:blur(14px);
+  border-bottom:1px solid rgba(255,255,255,0.06);
+}
+.logo{
+  font-weight:800;
+  font-size:1.15rem;
+  letter-spacing:0.14em;
+  color:var(--text-primary);
+}
+.logo span{
+  display:block;
+  font-weight:400;
+  font-size:0.62rem;
+  letter-spacing:0.32em;
+  color:var(--porsche-red);
+  margin-top:2px;
+}
+.signature-line{
+  position:relative;
+  height:2px;
+  width:100%;
+  background:linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent);
+  overflow:hidden;
+}
+.signature-line::after{
+  content:'';
+  position:absolute;
+  top:0; left:-30%;
+  width:30%; height:100%;
+  background:linear-gradient(90deg, transparent, var(--porsche-red), transparent);
+  filter:drop-shadow(0 0 6px var(--porsche-red-glow));
+  animation: sweep 3.2s ease-in-out infinite;
+}
+@keyframes sweep{
+  0%{ left:-30%; }
+  50%{ left:100%; }
+  100%{ left:100%; }
+}
+
+.btn{
+  cursor:pointer;
+  border-radius:999px;
+  padding:10px 20px;
+  font-size:0.82rem;
+  font-weight:600;
+  letter-spacing:0.02em;
+  border:1px solid var(--glass-border);
+  transition:transform var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast), border-color var(--transition-fast);
+  white-space:nowrap;
+}
+.btn:active{ transform:scale(0.96); }
+.btn-outline{
+  background:transparent;
+  border-color:rgba(255,255,255,0.18);
+  color:var(--text-primary);
+}
+.btn-outline:hover{ border-color:var(--porsche-red); color:#fff; background:rgba(199,0,30,0.1); }
+
+
+
+/* ======================================================================
+   DASHBOARD - LAYOUT GERAL
+   ====================================================================== */
+.dashboard{
+  padding:26px clamp(16px,4vw,48px) 70px;
+  display:flex;
+  flex-direction:column;
+  gap:22px;
+  max-width:1500px;
+  margin:0 auto;
+}
+
+/* ---------- Filtros ---------- */
+.filters{
+  padding:20px clamp(16px,3vw,26px);
+  display:flex;
+  flex-wrap:wrap;
+  gap:16px;
+  align-items:flex-end;
+}
+.filter-group{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  flex:1 1 150px;
+  min-width:140px;
+}
+.filter-group.search{ flex:2 1 220px; }
+.filter-group label{
+  font-size:0.68rem;
+  text-transform:uppercase;
+  letter-spacing:0.08em;
+  color:var(--text-secondary);
+  font-weight:600;
+}
+.filter-group select,
+.filter-group input{
+  background:rgba(255,255,255,0.04);
+  border:1px solid var(--glass-border);
+  color:var(--text-primary);
+  border-radius:var(--radius-sm);
+  padding:10px 12px;
+  font-size:0.86rem;
+  outline:none;
+  transition:border-color var(--transition-fast), background var(--transition-fast);
+  appearance:none;
+  -webkit-appearance:none;
+}
+.filter-group select{
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9a9e' stroke-width='2'><path d='M6 9l6 6 6-6'/></svg>");
+  background-repeat:no-repeat;
+  background-position:right 10px center;
+  background-size:16px;
+  padding-right:32px;
+}
+.filter-group select:focus,
+.filter-group input:focus{
+  border-color:var(--porsche-red);
+  background-color:rgba(199,0,30,0.06);
+}
+.filter-group select option{ background:#111; color:#F5F5F5; }
+.filter-actions{ flex:0 0 auto; }
+
+/* ---------- KPIs ---------- */
+.kpis{
+  display:grid;
+  grid-template-columns:repeat(6, 1fr);
+  gap:16px;
+}
+.kpi-card{
+  padding:20px;
+  display:flex;
+  align-items:center;
+  gap:14px;
+  transition:transform var(--transition-med), box-shadow var(--transition-med), border-color var(--transition-med);
+}
+.kpi-card:hover{
+  transform:translateY(-4px);
+  border-color:rgba(199,0,30,0.4);
+  box-shadow:0 12px 34px rgba(199,0,30,0.15);
+}
+.kpi-icon{
+  flex:0 0 auto;
+  width:42px; height:42px;
+  border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  background:rgba(199,0,30,0.12);
+  color:var(--porsche-red);
+}
+.kpi-icon svg{ width:20px; height:20px; }
+.kpi-content{ min-width:0; }
+.kpi-value{
+  font-size:1.28rem;
+  font-weight:800;
+  line-height:1.15;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.kpi-label{
+  font-size:0.68rem;
+  text-transform:uppercase;
+  letter-spacing:0.06em;
+  color:var(--text-secondary);
+  margin-top:2px;
+}
+
+/* ---------- Gráficos ---------- */
+.charts-grid{
+  display:grid;
+  grid-template-columns:repeat(2, 1fr);
+  gap:18px;
+}
+.chart-card{
+  padding:20px 20px 14px;
+  display:flex;
+  flex-direction:column;
+  animation: fadeIn 500ms ease both;
+}
+.chart-card h3{
+  margin:0 0 4px;
+  font-size:0.92rem;
+  font-weight:700;
+  letter-spacing:0.01em;
+}
+.chart-card .chart-sub{
+  margin:0 0 14px;
+  font-size:0.72rem;
+  color:var(--text-muted);
+}
+.chart-card-wide{
+  grid-column:1 / -1;
+}
+.chart-card-wide .chart-canvas-wrap{
+  height:360px;
+}
+.chart-canvas-wrap{
+  position:relative;
+  height:290px;
+  width:100%;
+}
+
+/* ---------- Insights ---------- */
+.insights{ padding:24px clamp(16px,3vw,26px); }
+.insights h2{
+  margin:0 0 4px;
+  font-size:1.02rem;
+  font-weight:800;
+}
+.insights .sub{
+  margin:0 0 18px;
+  font-size:0.76rem;
+  color:var(--text-muted);
+}
+.insights-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(160px,1fr));
+  gap:14px;
+}
+.insight-item{
+  padding:14px 16px;
+  border-radius:var(--radius-md);
+  background:rgba(255,255,255,0.03);
+  border:1px solid rgba(255,255,255,0.06);
+  transition:border-color var(--transition-fast), background var(--transition-fast);
+}
+.insight-item:hover{ border-color:rgba(199,0,30,0.4); background:rgba(199,0,30,0.05); }
+.insight-label{
+  font-size:0.65rem;
+  text-transform:uppercase;
+  letter-spacing:0.07em;
+  color:var(--text-secondary);
+  margin-bottom:6px;
+}
+.insight-value{
+  font-size:1.05rem;
+  font-weight:700;
+  color:var(--text-primary);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.insight-value.accent{ color:var(--porsche-red); }
+
+/* ---------- Tabela ---------- */
+.table-section{ padding:22px clamp(14px,3vw,26px) 26px; }
+.table-header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:14px;
+  margin-bottom:16px;
+}
+.table-header h2{
+  margin:0;
+  font-size:1.02rem;
+  font-weight:800;
+}
+.table-responsive{ width:100%; overflow-x:auto; }
+
+/* DataTables - tema escuro customizado */
+table.dataTable{
+  width:100% !important;
+  border-collapse:separate !important;
+  border-spacing:0 6px !important;
+  color:var(--text-primary);
+}
+table.dataTable thead th{
+  background:transparent;
+  color:var(--text-secondary);
+  font-size:0.7rem;
+  text-transform:uppercase;
+  letter-spacing:0.07em;
+  font-weight:700;
+  border-bottom:1px solid rgba(255,255,255,0.1) !important;
+  padding:10px 14px;
+}
+table.dataTable tbody tr{
+  background:rgba(255,255,255,0.025);
+  transition:background var(--transition-fast);
+}
+table.dataTable tbody tr:hover{ background:rgba(199,0,30,0.09); }
+table.dataTable tbody td{
+  padding:12px 14px;
+  border-bottom:none !important;
+  font-size:0.85rem;
+}
+table.dataTable tbody tr td:first-child{ border-radius:var(--radius-sm) 0 0 var(--radius-sm); }
+table.dataTable tbody tr td:last-child{ border-radius:0 var(--radius-sm) var(--radius-sm) 0; font-weight:600; color:var(--porsche-red); }
+
+/* Cabeçalho de grupo (agrupamento por Cidade na tabela de Dados Detalhados) */
+table.dataTable tbody tr.group-row{ background:transparent; }
+table.dataTable tbody tr.group-row:hover{ background:transparent; }
+table.dataTable tbody tr.group-row td{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:12px;
+  background:rgba(199,0,30,0.1) !important;
+  border:1px solid rgba(199,0,30,0.25);
+  border-radius:var(--radius-sm) !important;
+  padding:10px 16px !important;
+  margin-top:8px;
+}
+table.dataTable tbody tr.group-row:first-child td{ margin-top:0; }
+.group-city{
+  font-size:0.82rem;
+  font-weight:800;
+  text-transform:uppercase;
+  letter-spacing:0.05em;
+  color:var(--text-primary);
+}
+.group-meta{
+  font-size:0.74rem;
+  font-weight:600;
+  color:var(--porsche-red);
+  white-space:nowrap;
+}
+.dataTables_wrapper .dataTables_info,
+.dataTables_wrapper .dataTables_length,
+.dataTables_wrapper .dataTables_paginate{
+  color:var(--text-secondary) !important;
+  font-size:0.78rem;
+  margin-top:10px;
+}
+.dataTables_wrapper .dataTables_length select{
+  background:rgba(255,255,255,0.05);
+  color:var(--text-primary);
+  border:1px solid var(--glass-border);
+  border-radius:var(--radius-sm);
+  padding:4px 8px;
+  margin:0 4px;
+}
+.dataTables_wrapper .dataTables_paginate .paginate_button{
+  color:var(--text-secondary) !important;
+  border-radius:8px !important;
+  border:1px solid transparent !important;
+  padding:5px 11px !important;
+  margin-left:3px !important;
+  background:transparent !important;
+}
+.dataTables_wrapper .dataTables_paginate .paginate_button.current{
+  background:var(--porsche-red) !important;
+  color:#fff !important;
+  border-color:var(--porsche-red) !important;
+}
+.dataTables_wrapper .dataTables_paginate .paginate_button:hover{
+  background:rgba(199,0,30,0.18) !important;
+  color:#fff !important;
+}
+.dataTables_wrapper .dataTables_paginate .paginate_button.disabled{
+  opacity:0.35;
+}
+
+/* ======================================================================
+   LOADING OVERLAY
+   ====================================================================== */
+.loading-overlay{
+  position:fixed;
+  inset:0;
+  z-index:999;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-direction:column;
+  gap:18px;
+  background:rgba(0,0,0,0.82);
+  backdrop-filter:blur(6px);
+  opacity:0;
+  pointer-events:none;
+  transition:opacity var(--transition-med);
+}
+.loading-overlay.active{ opacity:1; pointer-events:all; }
+.spinner{
+  width:52px; height:52px;
+  border-radius:50%;
+  border:3px solid rgba(255,255,255,0.1);
+  border-top-color:var(--porsche-red);
+  animation:spin 0.9s linear infinite;
+}
+@keyframes spin{ to{ transform:rotate(360deg); } }
+.loading-overlay p{
+  font-size:0.85rem;
+  color:var(--text-secondary);
+  letter-spacing:0.02em;
+}
+
+/* ======================================================================
+   RESPONSIVIDADE
+   ====================================================================== */
+@media (max-width:1180px){
+  .kpis{ grid-template-columns:repeat(3, 1fr); }
+}
+@media (max-width:1024px){
+  .charts-grid{ grid-template-columns:1fr; }
+}
+
+/* ---- Celulares e telas estreitas (<=720px) ---- */
+@media (max-width:720px){
+  .kpis{ grid-template-columns:repeat(2, 1fr); }
+  .topbar{ padding:14px 16px; }
+  .logo{ font-size:1rem; }
+
+  .dashboard{ padding:18px 14px 56px; gap:16px; }
+
+  .filters{ padding:16px; gap:12px; }
+  .filter-group{ flex:1 1 100%; }
+  /* Fonte >=16px evita o zoom automático do iOS Safari ao focar um campo */
+  .filter-group select,
+  .filter-group input{ font-size:16px; min-height:44px; }
+  .filter-actions{ width:100%; }
+  .filter-actions .btn{ width:100%; }
+
+  .kpi-card{ padding:16px; gap:12px; }
+  .kpi-icon{ width:36px; height:36px; }
+  .kpi-icon svg{ width:17px; height:17px; }
+  .kpi-value{ font-size:1.05rem; }
+
+  .chart-card{ padding:16px 16px 12px; }
+  .chart-canvas-wrap{ height:240px; }
+  .chart-card-wide .chart-canvas-wrap{ height:280px; }
+
+  .insights{ padding:18px 16px; }
+  .insights-grid{ grid-template-columns:repeat(auto-fit, minmax(130px,1fr)); gap:10px; }
+
+  .table-section{ padding:16px 12px 20px; }
+  .table-header{ flex-direction:column; align-items:stretch; gap:12px; }
+
+  /* Alvo de toque confortável (~44px) em todos os botões */
+  .btn{ min-height:44px; display:inline-flex; align-items:center; justify-content:center; }
+
+  /* Controles do DataTables empilhados e centralizados em telas estreitas */
+  .dataTables_wrapper .dataTables_length,
+  .dataTables_wrapper .dataTables_info,
+  .dataTables_wrapper .dataTables_paginate{
+    display:block;
+    width:100%;
+    text-align:center;
+    float:none !important;
+  }
+  .dataTables_wrapper .dataTables_paginate{ margin-top:8px; }
+  table.dataTable tbody tr.group-row td{ flex-direction:column; align-items:flex-start; gap:2px; }
+}
+
+/* ---- Celulares pequenos (<=480px) ---- */
+@media (max-width:480px){
+  .kpis{ grid-template-columns:1fr; }
+  .kpi-value{ font-size:1.1rem; }
+  .insights-grid{ grid-template-columns:1fr 1fr; }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce){
+  *{ animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important; }
+}
+
+/* Respeita as áreas seguras de dispositivos com notch/ilha dinâmica (iOS) */
+.topbar{
+  padding-left:max(clamp(18px,4vw,48px), env(safe-area-inset-left));
+  padding-right:max(clamp(18px,4vw,48px), env(safe-area-inset-right));
+}
+.dashboard{
+  padding-left:max(clamp(16px,4vw,48px), env(safe-area-inset-left));
+  padding-right:max(clamp(16px,4vw,48px), env(safe-area-inset-right));
+}
+
+/* Remove o realce azul padrão ao tocar em elementos interativos no mobile */
+button, a, .btn, .kpi-card, .insight-item, .filter-group select, .filter-group input{
+  -webkit-tap-highlight-color: transparent;
+}
+</style>
+</head>
+<body>
+
+<!-- ========================================================================
+     OVERLAY DE CARREGAMENTO
+     ======================================================================== -->
+<div id="loadingOverlay" class="loading-overlay">
+  <div class="spinner"></div>
+  <p id="loadingText">Carregando...</p>
+</div>
+
+<!-- ========================================================================
+     TOPBAR
+     ======================================================================== -->
+<header class="topbar">
+  <div class="logo">PORSCHE<span>SALES ANALYTICS</span></div>
+</header>
+<div class="signature-line"></div>
+
+<!-- ========================================================================
+     DASHBOARD
+     ======================================================================== -->
+<main id="dashboard" class="dashboard" hidden>
+
+  <!-- ---------------- FILTROS ---------------- -->
+  <section class="filters glass">
+    <div class="filter-group">
+      <label for="filterModel">Modelo</label>
+      <select id="filterModel"></select>
+    </div>
+    <div class="filter-group">
+      <label for="filterCity">Cidade</label>
+      <select id="filterCity"></select>
+    </div>
+    <div class="filter-group">
+      <label for="filterYearStart">Ano Inicial</label>
+      <select id="filterYearStart"></select>
+    </div>
+    <div class="filter-group">
+      <label for="filterYearEnd">Ano Final</label>
+      <select id="filterYearEnd"></select>
+    </div>
+    <div class="filter-group search">
+      <label for="filterSearch">Pesquisa Rápida</label>
+      <input type="text" id="filterSearch" placeholder="Buscar por modelo, cidade, ano ou preço..." />
+    </div>
+    <div class="filter-actions">
+      <button id="btnClearFilters" class="btn btn-outline">Limpar Filtros</button>
+    </div>
+  </section>
+
+  <!-- ---------------- KPIs ---------------- -->
+  <section class="kpis">
+    <div class="kpi-card glass">
+      <div class="kpi-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 13l1.5-4.5A2 2 0 0 1 6.4 7h11.2a2 2 0 0 1 1.9 1.5L21 13"/>
+          <path d="M3 13h18v4a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H6v1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4z"/>
+          <circle cx="7" cy="17" r="1.5"/><circle cx="17" cy="17" r="1.5"/>
+        </svg>
+      </div>
+      <div class="kpi-content">
+        <div class="kpi-value" id="kpiTotal">0</div>
+        <div class="kpi-label">Total de Veículos</div>
+      </div>
+    </div>
+
+    <div class="kpi-card glass">
+      <div class="kpi-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M12 7v10M15 9.5c0-1.4-1.3-2.5-3-2.5s-3 1-3 2.3c0 3 6 1.5 6 4.5 0 1.4-1.3 2.5-3 2.5s-3-1-3-2.5"/>
+        </svg>
+      </div>
+      <div class="kpi-content">
+        <div class="kpi-value" id="kpiRevenue">R$ 0</div>
+        <div class="kpi-label">Receita Total</div>
+      </div>
+    </div>
+
+    <div class="kpi-card glass">
+      <div class="kpi-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20.5 12.5L13 20a1.5 1.5 0 0 1-2.1 0l-7-7A1.5 1.5 0 0 1 3.5 12V5A1.5 1.5 0 0 1 5 3.5h7c.4 0 .8.2 1 .4l7 7a1.5 1.5 0 0 1 0 2.1z"/>
+          <circle cx="8" cy="8" r="1.5"/>
+        </svg>
+      </div>
+      <div class="kpi-content">
+        <div class="kpi-value" id="kpiAvgPrice">R$ 0</div>
+        <div class="kpi-label">Preço Médio</div>
+      </div>
+    </div>
+
+    <div class="kpi-card glass">
+      <div class="kpi-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3l2.6 5.8 6.4.6-4.8 4.3 1.4 6.3L12 16.9 6.4 20l1.4-6.3-4.8-4.3 6.4-.6z"/>
+        </svg>
+      </div>
+      <div class="kpi-content">
+        <div class="kpi-value" id="kpiTopModel">—</div>
+        <div class="kpi-label">Modelo Mais Vendido</div>
+      </div>
+    </div>
+
+    <div class="kpi-card glass">
+      <div class="kpi-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z"/>
+          <circle cx="12" cy="9.5" r="2.3"/>
+        </svg>
+      </div>
+      <div class="kpi-content">
+        <div class="kpi-value" id="kpiTopCity">—</div>
+        <div class="kpi-label">Cidade Líder</div>
+      </div>
+    </div>
+
+    <div class="kpi-card glass">
+      <div class="kpi-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3.5" y="5" width="17" height="15.5" rx="2"/>
+          <path d="M3.5 9.5h17M8 3v3.5M16 3v3.5"/>
+        </svg>
+      </div>
+      <div class="kpi-content">
+        <div class="kpi-value" id="kpiTopYear">—</div>
+        <div class="kpi-label">Ano Líder</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------------- GRÁFICOS ---------------- -->
+  <section class="charts-grid">
+    <div class="chart-card chart-card-wide glass">
+      <h3>Faturamento x Unidades Vendidas por Ano</h3>
+      <p class="chart-sub">Comparativo anual entre volume de unidades vendidas e faturamento gerado</p>
+      <div class="chart-canvas-wrap"><canvas id="chartRevenueUnitsByYear"></canvas></div>
+    </div>
+
+    <div class="chart-card glass">
+      <h3>Vendas por Ano</h3>
+      <p class="chart-sub">Volume de veículos vendidos por ano de modelo</p>
+      <div class="chart-canvas-wrap"><canvas id="chartSalesByYear"></canvas></div>
+    </div>
+
+    <div class="chart-card glass">
+      <h3>Top 10 Modelos</h3>
+      <p class="chart-sub">Modelos com maior volume de vendas</p>
+      <div class="chart-canvas-wrap"><canvas id="chartTopModels"></canvas></div>
+    </div>
+
+    <div class="chart-card glass">
+      <h3>Top Cidades</h3>
+      <p class="chart-sub">Distribuição de vendas por cidade</p>
+      <div class="chart-canvas-wrap"><canvas id="chartTopCities"></canvas></div>
+    </div>
+
+    <div class="chart-card glass">
+      <h3>Preço Médio por Modelo</h3>
+      <p class="chart-sub">Ticket médio dos modelos mais vendidos</p>
+      <div class="chart-canvas-wrap"><canvas id="chartAvgPriceByModel"></canvas></div>
+    </div>
+  </section>
+
+  <!-- ---------------- INSIGHTS ---------------- -->
+  <section class="insights glass">
+    <h2>Insights Automáticos</h2>
+    <p class="sub">Indicadores calculados dinamicamente com base nos filtros aplicados</p>
+    <div class="insights-grid">
+      <div class="insight-item">
+        <div class="insight-label">Modelo Líder</div>
+        <div class="insight-value accent" id="insightTopModel">—</div>
+      </div>
+      <div class="insight-item">
+        <div class="insight-label">Cidade Líder</div>
+        <div class="insight-value accent" id="insightTopCity">—</div>
+      </div>
+      <div class="insight-item">
+        <div class="insight-label">Ano Líder</div>
+        <div class="insight-value accent" id="insightTopYear">—</div>
+      </div>
+      <div class="insight-item">
+        <div class="insight-label">Receita Total</div>
+        <div class="insight-value" id="insightRevenue">R$ 0</div>
+      </div>
+      <div class="insight-item">
+        <div class="insight-label">Ticket Médio</div>
+        <div class="insight-value" id="insightTicket">R$ 0</div>
+      </div>
+      <div class="insight-item">
+        <div class="insight-label">Participação do Modelo Líder</div>
+        <div class="insight-value" id="insightModelShare">0%</div>
+      </div>
+      <div class="insight-item">
+        <div class="insight-label">Participação da Cidade Líder</div>
+        <div class="insight-value" id="insightCityShare">0%</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------------- TABELA ---------------- -->
+  <section class="table-section glass">
+    <div class="table-header">
+      <div>
+        <h2>Dados Detalhados</h2>
+        <p class="chart-sub" style="margin:2px 0 0;">Agrupado por cidade</p>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table id="dataTable" class="display" style="width:100%">
+        <thead>
+          <tr><th>Modelo</th><th>Ano</th><th>Cidade</th><th>Preço</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<!-- ========================================================================
+     BIBLIOTECAS CDN
+     ======================================================================== -->
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+
+<!-- ========================================================================
+     APLICAÇÃO (JavaScript ES2023 — sem frameworks)
+     ======================================================================== -->
+<script>
+'use strict';
+
+// #region Embedded Data
+// Dados extraidos automaticamente de "Porsche_Database_Sanitized-FINAL.xlsx"
+// (primeira planilha, colunas Model/City/ModelYear/Price detectadas
+// automaticamente). Ficam incorporados aqui para que o dashboard carregue
+// populado ao abrir o index.html — não há campo de upload de arquivo.
+const EMBEDDED_DATA = [
+  {
+    "model": "718 Boxster",
+    "city": "Omaha",
+    "year": 2021,
+    "price": 74000.0
+  },
+  {
+    "model": "718 Boxster",
+    "city": "Long Beach",
+    "year": 2021,
+    "price": 71900.0
+  },
+  {
+    "model": "718 Boxster",
+    "city": "Chicago",
+    "year": 2021,
+    "price": 73500.0
+  },
+  {
+    "model": "718 Boxster GTS",
+    "city": "Reno",
+    "year": 2023,
+    "price": 91500.0
+  },
+  {
+    "model": "718 Cayman",
+    "city": "Seattle",
+    "year": 2023,
+    "price": 78900.0
+  },
+  {
+    "model": "718 Cayman",
+    "city": "Boston",
+    "year": 2022,
+    "price": 79500.0
+  },
+  {
+    "model": "718 Cayman",
+    "city": "Long Beach",
+    "year": 2021,
+    "price": 69900.0
+  },
+  {
+    "model": "718 Cayman GT4 RS",
+    "city": "Plano",
+    "year": 2024,
+    "price": 176400.0
+  },
+  {
+    "model": "718 Cayman GT4 RS",
+    "city": "Columbus",
+    "year": 2024,
+    "price": 173600.0
+  },
+  {
+    "model": "718 Cayman S",
+    "city": "Toledo",
+    "year": 2022,
+    "price": 82750.0
+  },
+  {
+    "model": "718 Spyder RS",
+    "city": "Lexington",
+    "year": 2025,
+    "price": 169000.0
+  },
+  {
+    "model": "718 Spyder RS",
+    "city": "Portland",
+    "year": 2024,
+    "price": 164000.0
+  },
+  {
+    "model": "911 Carrera",
+    "city": "Tampa",
+    "year": 2024,
+    "price": 124500.0
+  },
+  {
+    "model": "911 Carrera",
+    "city": "Orlando",
+    "year": 2024,
+    "price": 126900.0
+  },
+  {
+    "model": "911 Carrera Cabriolet",
+    "city": "Atlanta",
+    "year": 2023,
+    "price": 127800.0
+  },
+  {
+    "model": "911 Carrera Cabriolet",
+    "city": "Anchorage",
+    "year": 2023,
+    "price": 132000.0
+  },
+  {
+    "model": "911 Carrera GTS",
+    "city": "Chandler",
+    "year": 2024,
+    "price": 121750.0
+  },
+  {
+    "model": "911 Carrera GTS",
+    "city": "Indianapolis",
+    "year": 2022,
+    "price": 119900.0
+  },
+  {
+    "model": "911 Carrera S",
+    "city": "Honolulu",
+    "year": 2022,
+    "price": 104600.0
+  },
+  {
+    "model": "911 Carrera S",
+    "city": "New York",
+    "year": 2020,
+    "price": 96300.0
+  },
+  {
+    "model": "911 Dakar",
+    "city": "Salt Lake City",
+    "year": 2024,
+    "price": 270000.0
+  },
+  {
+    "model": "911 Dakar",
+    "city": "New Orleans",
+    "year": 2024,
+    "price": 271700.0
+  },
+  {
+    "model": "911 Dakar",
+    "city": "Riverside",
+    "year": 2024,
+    "price": 268900.0
+  },
+  {
+    "model": "911 GT3",
+    "city": "Boise",
+    "year": 2024,
+    "price": 224000.0
+  },
+  {
+    "model": "911 GT3",
+    "city": "Las Vegas",
+    "year": 2024,
+    "price": 241000.0
+  },
+  {
+    "model": "911 GT3",
+    "city": "Las Vegas",
+    "year": 2026,
+    "price": 232500.0
+  },
+  {
+    "model": "911 GT3 RS",
+    "city": "Arlington",
+    "year": 2024,
+    "price": 286500.0
+  },
+  {
+    "model": "911 Targa 4",
+    "city": "Oakland",
+    "year": 2024,
+    "price": 141250.0
+  },
+  {
+    "model": "911 Targa 4",
+    "city": "Oakland",
+    "year": 2024,
+    "price": 143250.0
+  },
+  {
+    "model": "911 Targa 4S",
+    "city": "Minneapolis",
+    "year": 2024,
+    "price": 158750.0
+  },
+  {
+    "model": "911 Targa 4S",
+    "city": "Chesapeake",
+    "year": 2023,
+    "price": 156500.0
+  },
+  {
+    "model": "911 Turbo",
+    "city": "Albuquerque",
+    "year": 2024,
+    "price": 198300.0
+  },
+  {
+    "model": "911 Turbo S",
+    "city": "Boston",
+    "year": 2026,
+    "price": 249300.0
+  },
+  {
+    "model": "911 Turbo S",
+    "city": "Lubbock",
+    "year": 2025,
+    "price": 242000.0
+  },
+  {
+    "model": "911 Turbo S",
+    "city": "Seattle",
+    "year": 2024,
+    "price": 235000.0
+  },
+  {
+    "model": "Cayenne",
+    "city": "Henderson",
+    "year": 2021,
+    "price": 78400.0
+  },
+  {
+    "model": "Cayenne",
+    "city": "Detroit",
+    "year": 2021,
+    "price": 76800.0
+  },
+  {
+    "model": "Cayenne",
+    "city": "San Jose",
+    "year": 2023,
+    "price": 84500.0
+  },
+  {
+    "model": "Cayenne Coupe",
+    "city": "Austin",
+    "year": 2023,
+    "price": 112750.0
+  },
+  {
+    "model": "Cayenne Coupe",
+    "city": "Irving",
+    "year": 2024,
+    "price": 111000.0
+  },
+  {
+    "model": "Cayenne Coupe",
+    "city": "Phoenix",
+    "year": 2024,
+    "price": 108750.0
+  },
+  {
+    "model": "Cayenne Coupe",
+    "city": "Tucson",
+    "year": 2023,
+    "price": 103750.0
+  },
+  {
+    "model": "Cayenne E-Hybrid",
+    "city": "Madison",
+    "year": 2023,
+    "price": 94300.0
+  },
+  {
+    "model": "Cayenne E-Hybrid",
+    "city": "Charlotte",
+    "year": 2023,
+    "price": 96800.0
+  },
+  {
+    "model": "Cayenne E-Hybrid",
+    "city": "Bakersfield",
+    "year": 2023,
+    "price": 92800.0
+  },
+  {
+    "model": "Cayenne E-Hybrid",
+    "city": "San Diego",
+    "year": 2022,
+    "price": 89750.0
+  },
+  {
+    "model": "Cayenne S",
+    "city": "Jersey City",
+    "year": 2024,
+    "price": 99950.0
+  },
+  {
+    "model": "Cayenne S",
+    "city": "Sacramento",
+    "year": 2023,
+    "price": 98200.0
+  },
+  {
+    "model": "Cayenne S",
+    "city": "Nashville",
+    "year": 2022,
+    "price": 91300.0
+  },
+  {
+    "model": "Cayenne Turbo",
+    "city": "Wichita",
+    "year": 2023,
+    "price": 146800.0
+  },
+  {
+    "model": "Cayenne Turbo GT",
+    "city": "Houston",
+    "year": 2024,
+    "price": 188000.0
+  },
+  {
+    "model": "Cayenne Turbo GT",
+    "city": "Cincinnati",
+    "year": 2025,
+    "price": 200000.0
+  },
+  {
+    "model": "Cayenne Turbo GT",
+    "city": "Wichita",
+    "year": 2025,
+    "price": 204800.0
+  },
+  {
+    "model": "Macan",
+    "city": "Greensboro",
+    "year": 2021,
+    "price": 59000.0
+  },
+  {
+    "model": "Macan",
+    "city": "Cleveland",
+    "year": 2022,
+    "price": 67500.0
+  },
+  {
+    "model": "Macan",
+    "city": "Orlando",
+    "year": 2021,
+    "price": 58900.0
+  },
+  {
+    "model": "Macan Electric",
+    "city": "San Antonio",
+    "year": 2025,
+    "price": 86500.0
+  },
+  {
+    "model": "Macan Electric",
+    "city": "New Orleans",
+    "year": 2025,
+    "price": 89700.0
+  },
+  {
+    "model": "Macan Electric",
+    "city": "Irvine",
+    "year": 2026,
+    "price": 91300.0
+  },
+  {
+    "model": "Macan Electric",
+    "city": "Chicago",
+    "year": 2026,
+    "price": 92600.0
+  },
+  {
+    "model": "Macan GTS",
+    "city": "Durham",
+    "year": 2024,
+    "price": 96800.0
+  },
+  {
+    "model": "Macan GTS",
+    "city": "Phoenix",
+    "year": 2024,
+    "price": 95000.0
+  },
+  {
+    "model": "Macan GTS",
+    "city": "Fresno",
+    "year": 2024,
+    "price": 93600.0
+  },
+  {
+    "model": "Macan S",
+    "city": "Tampa",
+    "year": 2022,
+    "price": 69800.0
+  },
+  {
+    "model": "Macan S",
+    "city": "St. Louis",
+    "year": 2021,
+    "price": 66750.0
+  },
+  {
+    "model": "Macan S",
+    "city": "Denver",
+    "year": 2021,
+    "price": 68900.0
+  },
+  {
+    "model": "Macan T",
+    "city": "Mesa",
+    "year": 2022,
+    "price": 72400.0
+  },
+  {
+    "model": "Macan T",
+    "city": "Mesa",
+    "year": 2022,
+    "price": 74400.0
+  },
+  {
+    "model": "Macan T",
+    "city": "Norfolk",
+    "year": 2022,
+    "price": 73200.0
+  },
+  {
+    "model": "Macan T",
+    "city": "Jacksonville",
+    "year": 2022,
+    "price": 82000.0
+  },
+  {
+    "model": "Panamera",
+    "city": "Philadelphia",
+    "year": 2020,
+    "price": 72000.0
+  },
+  {
+    "model": "Panamera",
+    "city": "Austin",
+    "year": 2021,
+    "price": 81000.0
+  },
+  {
+    "model": "Panamera",
+    "city": "Tulsa",
+    "year": 2020,
+    "price": 71500.0
+  },
+  {
+    "model": "Panamera",
+    "city": "Garland",
+    "year": 2021,
+    "price": 79900.0
+  },
+  {
+    "model": "Panamera 4",
+    "city": "Miami",
+    "year": 2023,
+    "price": 104500.0
+  },
+  {
+    "model": "Panamera 4",
+    "city": "Corpus Christi",
+    "year": 2023,
+    "price": 101300.0
+  },
+  {
+    "model": "Panamera 4 E-Hybrid",
+    "city": "Newark",
+    "year": 2022,
+    "price": 108500.0
+  },
+  {
+    "model": "Panamera 4 E-Hybrid",
+    "city": "Fort Worth",
+    "year": 2023,
+    "price": 109250.0
+  },
+  {
+    "model": "Panamera 4S",
+    "city": "Kansas City",
+    "year": 2024,
+    "price": 112000.0
+  },
+  {
+    "model": "Panamera 4S",
+    "city": "San Francisco",
+    "year": 2024,
+    "price": 119000.0
+  },
+  {
+    "model": "Panamera Turbo",
+    "city": "Colorado Springs",
+    "year": 2022,
+    "price": 136000.0
+  },
+  {
+    "model": "Panamera Turbo",
+    "city": "Tulsa",
+    "year": 2020,
+    "price": 137500.0
+  },
+  {
+    "model": "Panamera Turbo S",
+    "city": "San Jose",
+    "year": 2022,
+    "price": 132000.0
+  },
+  {
+    "model": "Panamera Turbo S",
+    "city": "Buffalo",
+    "year": 2022,
+    "price": 134000.0
+  },
+  {
+    "model": "Taycan",
+    "city": "Milwaukee",
+    "year": 2025,
+    "price": 116900.0
+  },
+  {
+    "model": "Taycan",
+    "city": "Scottsdale",
+    "year": 2025,
+    "price": 119900.0
+  },
+  {
+    "model": "Taycan 4S",
+    "city": "Los Angeles",
+    "year": 2024,
+    "price": 121000.0
+  },
+  {
+    "model": "Taycan 4S",
+    "city": "Virginia Beach",
+    "year": 2025,
+    "price": 129000.0
+  },
+  {
+    "model": "Taycan 4S",
+    "city": "Denver",
+    "year": 2025,
+    "price": 132700.0
+  },
+  {
+    "model": "Taycan 4S",
+    "city": "Laredo",
+    "year": 2025,
+    "price": 131600.0
+  },
+  {
+    "model": "Taycan Cross Turismo",
+    "city": "Charlotte",
+    "year": 2023,
+    "price": 118500.0
+  },
+  {
+    "model": "Taycan Cross Turismo",
+    "city": "Pittsburgh",
+    "year": 2024,
+    "price": 127900.0
+  },
+  {
+    "model": "Taycan GTS",
+    "city": "Atlanta",
+    "year": 2025,
+    "price": 148500.0
+  },
+  {
+    "model": "Taycan GTS",
+    "city": "Anaheim",
+    "year": 2024,
+    "price": 142000.0
+  },
+  {
+    "model": "Taycan GTS",
+    "city": "Raleigh",
+    "year": 2023,
+    "price": 139000.0
+  },
+  {
+    "model": "Taycan Turbo",
+    "city": "Dallas",
+    "year": 2023,
+    "price": 153200.5
+  },
+  {
+    "model": "Taycan Turbo",
+    "city": "Atlanta",
+    "year": 2025,
+    "price": 158500.0
+  },
+  {
+    "model": "Taycan Turbo",
+    "city": "Dallas",
+    "year": 2025,
+    "price": 164000.0
+  },
+  {
+    "model": "Taycan Turbo S",
+    "city": "Lincoln",
+    "year": 2025,
+    "price": 218000.0
+  },
+  {
+    "model": "Taycan Turbo S",
+    "city": "San Diego",
+    "year": 2025,
+    "price": 214000.0
+  }
+];
+// #endregion
+
+// #region State
+// Estado global centralizado da aplicação: dados brutos, dados filtrados,
+// instâncias de gráficos e da DataTable.
+const state = {
+  rawData: [],        // Array de objetos { model, city, year, price } — dataset completo
+  filteredData: [],   // Subconjunto de rawData após aplicação dos filtros
+  charts: {
+    revenueUnitsByYear: null, // Gráfico combinado (barras + linha) — Faturamento x Unidades por Ano
+    line: null,        // Gráfico de linha — Vendas por Ano
+    modelsBar: null,    // Gráfico de barras horizontais — Top 10 Modelos
+    citiesDoughnut: null,// Gráfico doughnut — Top Cidades
+    avgPriceBar: null   // Gráfico de barras — Preço Médio por Modelo
+  },
+  dataTable: null      // Instância da DataTable
+};
+
+// Cache de referências DOM, preenchido em cacheDom()
+const dom = {};
+// #endregion
+
+
+// #region DOM Cache
+/**
+ * Armazena em `dom` as referências dos elementos utilizados com frequência,
+ * evitando chamadas repetidas a getElementById ao longo da aplicação.
+ */
+function cacheDom() {
+  dom.loadingOverlay   = document.getElementById('loadingOverlay');
+  dom.loadingText      = document.getElementById('loadingText');
+
+  dom.dashboard        = document.getElementById('dashboard');
+
+  dom.filterModel      = document.getElementById('filterModel');
+  dom.filterCity       = document.getElementById('filterCity');
+  dom.filterYearStart  = document.getElementById('filterYearStart');
+  dom.filterYearEnd    = document.getElementById('filterYearEnd');
+  dom.filterSearch     = document.getElementById('filterSearch');
+  dom.btnClearFilters  = document.getElementById('btnClearFilters');
+
+  dom.kpiTotal         = document.getElementById('kpiTotal');
+  dom.kpiRevenue       = document.getElementById('kpiRevenue');
+  dom.kpiAvgPrice      = document.getElementById('kpiAvgPrice');
+  dom.kpiTopModel      = document.getElementById('kpiTopModel');
+  dom.kpiTopCity       = document.getElementById('kpiTopCity');
+  dom.kpiTopYear       = document.getElementById('kpiTopYear');
+
+  dom.insightTopModel  = document.getElementById('insightTopModel');
+  dom.insightTopCity   = document.getElementById('insightTopCity');
+  dom.insightTopYear   = document.getElementById('insightTopYear');
+  dom.insightRevenue   = document.getElementById('insightRevenue');
+  dom.insightTicket    = document.getElementById('insightTicket');
+  dom.insightModelShare= document.getElementById('insightModelShare');
+  dom.insightCityShare = document.getElementById('insightCityShare');
+}
+// #endregion
+
+
+// #region Utilities
+// Formatadores reutilizados para moeda (BRL) e números inteiros (pt-BR).
+const currencyFormatter = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+const numberFormatter   = new Intl.NumberFormat('pt-BR');
+
+/** Formata um valor numérico como moeda brasileira (R$). */
+function formatCurrency(value) {
+  return currencyFormatter.format(Number.isFinite(value) ? value : 0);
+}
+
+/** Formata um valor numérico como inteiro no padrão brasileiro (separador de milhar). */
+function formatNumber(value) {
+  return numberFormatter.format(Math.round(Number.isFinite(value) ? value : 0));
+}
+
+/**
+ * Retorna o valor mais frequente (moda) de um array, junto da contagem
+ * de ocorrências. Em caso de empate, mantém o primeiro encontrado.
+ */
+function mode(arr) {
+  if (!arr.length) return { value: null, count: 0 };
+  const counts = new Map();
+  let best = arr[0], bestCount = 0;
+  for (const item of arr) {
+    const c = (counts.get(item) || 0) + 1;
+    counts.set(item, c);
+    if (c > bestCount) { bestCount = c; best = item; }
+  }
+  return { value: best, count: bestCount };
+}
+
+/** Cria uma versão "debounced" de uma função, atrasando sua execução. */
+function debounce(fn, delay = 300) {
+  let timer = null;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), delay);
+  };
+}
+
+/**
+ * Anima a contagem de um elemento de texto do seu valor atual até `endValue`,
+ * usando easing suave (ease-out cubic) via requestAnimationFrame.
+ */
+function animateCountUp(element, endValue, { duration = 700, formatter = formatNumber } = {}) {
+  if (element._animFrame) cancelAnimationFrame(element._animFrame);
+  const startValue = Number(element.dataset.rawValue || 0);
+  const startTime = performance.now();
+
+  function step(now) {
+    const progress = Math.min((now - startTime) / duration, 1);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    const current = startValue + (endValue - startValue) * eased;
+    element.textContent = formatter(current);
+    if (progress < 1) {
+      element._animFrame = requestAnimationFrame(step);
+    } else {
+      element.dataset.rawValue = String(endValue);
+    }
+  }
+  element._animFrame = requestAnimationFrame(step);
+}
+// #endregion
+
+
+// #region Responsive / Mobile Detection
+// Breakpoint alinhado ao usado no CSS para o layout de celular (ver
+// "RESPONSIVIDADE" no <style>). Usar a MESMA média aqui garante que o
+// comportamento em JS (gráficos, paginação da tabela) mude exatamente no
+// mesmo ponto em que o layout visual muda.
+const MOBILE_BREAKPOINT_QUERY = '(max-width: 720px)';
+const mobileMediaQuery = window.matchMedia(MOBILE_BREAKPOINT_QUERY);
+
+/** Retorna true quando o dashboard está sendo exibido em uma largura de celular. */
+function isMobileView() {
+  return mobileMediaQuery.matches;
+}
+
+/**
+ * Re-renderiza gráficos e tabela com as configurações adequadas ao
+ * dispositivo atual (fontes, legendas, paginação). Chamada uma vez na carga
+ * inicial e sempre que o dispositivo cruza o breakpoint de celular (troca de
+ * orientação, redimensionamento da janela ou abertura em outro aparelho).
+ */
+function applyResponsiveLayout() {
+  if (!state.rawData.length) return;
+  initCharts();
+  initDataTable();
+  updateAll();
+}
+
+/** Registra o listener que reage à mudança de categoria de dispositivo (desktop <-> celular). */
+function initResponsiveListener() {
+  const handleChange = () => applyResponsiveLayout();
+  if (typeof mobileMediaQuery.addEventListener === 'function') {
+    mobileMediaQuery.addEventListener('change', handleChange);
+  } else if (typeof mobileMediaQuery.addListener === 'function') {
+    // Fallback para navegadores mais antigos (ex.: Safari < 14)
+    mobileMediaQuery.addListener(handleChange);
+  }
+}
+// #endregion
+
+
+// #region Data Loading
+/**
+ * Carrega o dataset incorporado (EMBEDDED_DATA) ao abrir a página. Como não
+ * há campo de upload no dashboard, este é o único ponto de entrada de dados
+ * da aplicação.
+ */
+function loadEmbeddedData() {
+  showLoading('Carregando dados...');
+  // Cópia defensiva para que eventuais manipulações futuras não alterem a constante original
+  state.rawData = EMBEDDED_DATA.map((r) => ({ ...r }));
+  onDataLoaded();
+}
+
+/**
+ * Executado após o carregamento dos dados: popula os filtros, inicializa
+ * gráficos e tabela, renderiza a visão inicial e revela o dashboard.
+ */
+function onDataLoaded() {
+  populateFilterOptions();
+  state.filteredData = [...state.rawData];
+
+  initCharts();
+  initDataTable();
+  applyFilters();
+
+  dom.dashboard.hidden = false;
+  dom.dashboard.classList.add('fade-in');
+
+  setTimeout(hideLoading, 250);
+}
+// #endregion
+
+
+// #region Filters
+/**
+ * Preenche os selects de Modelo, Cidade, Ano Inicial e Ano Final com os
+ * valores únicos presentes no dataset completo (rawData).
+ */
+function populateFilterOptions() {
+  const models = [...new Set(state.rawData.map((r) => r.model))].sort((a, b) => a.localeCompare(b));
+  const cities = [...new Set(state.rawData.map((r) => r.city))].sort((a, b) => a.localeCompare(b));
+  const years  = [...new Set(state.rawData.map((r) => r.year))].sort((a, b) => a - b);
+
+  fillSelect(dom.filterModel, models, 'Todos os Modelos');
+  fillSelect(dom.filterCity, cities, 'Todas as Cidades');
+  fillSelect(dom.filterYearStart, years, 'Ano Inicial');
+  fillSelect(dom.filterYearEnd, years, 'Ano Final');
+}
+
+/** Preenche um elemento <select> com uma opção "todos" seguida dos valores informados. */
+function fillSelect(selectEl, values, placeholderLabel) {
+  selectEl.innerHTML = '';
+  const optAll = document.createElement('option');
+  optAll.value = 'all';
+  optAll.textContent = placeholderLabel;
+  selectEl.appendChild(optAll);
+
+  for (const v of values) {
+    const opt = document.createElement('option');
+    opt.value = String(v);
+    opt.textContent = String(v);
+    selectEl.appendChild(opt);
+  }
+}
+
+/** Lê os valores atuais de todos os controles de filtro. */
+function getFilterValues() {
+  return {
+    model: dom.filterModel.value,
+    city: dom.filterCity.value,
+    yearStart: dom.filterYearStart.value,
+    yearEnd: dom.filterYearEnd.value,
+    search: dom.filterSearch.value.trim().toLowerCase()
+  };
+}
+
+/**
+ * Aplica os filtros ativos sobre rawData, atualizando state.filteredData,
+ * e dispara a atualização de KPIs, insights, gráficos e tabela.
+ */
+function applyFilters() {
+  const f = getFilterValues();
+
+  state.filteredData = state.rawData.filter((row) => {
+    if (f.model !== 'all' && row.model !== f.model) return false;
+    if (f.city !== 'all' && row.city !== f.city) return false;
+    if (f.yearStart !== 'all' && row.year < Number(f.yearStart)) return false;
+    if (f.yearEnd !== 'all' && row.year > Number(f.yearEnd)) return false;
+    if (f.search) {
+      const haystack = `${row.model} ${row.city} ${row.year} ${row.price}`.toLowerCase();
+      if (!haystack.includes(f.search)) return false;
+    }
+    return true;
+  });
+
+  updateAll();
+}
+
+/** Restaura todos os filtros para seus valores padrão e reaplica a filtragem. */
+function clearFilters() {
+  dom.filterModel.value = 'all';
+  dom.filterCity.value = 'all';
+  dom.filterYearStart.value = 'all';
+  dom.filterYearEnd.value = 'all';
+  dom.filterSearch.value = '';
+  applyFilters();
+}
+
+/** Atualiza todos os blocos visuais (KPIs, insights, gráficos, tabela) de uma só vez. */
+function updateAll() {
+  const kpis = computeKPIs(state.filteredData);
+  renderKPIs(kpis);
+  renderInsights(computeInsights(kpis));
+  updateCharts(state.filteredData);
+  updateDataTable(state.filteredData);
+}
+// #endregion
+
+
+// #region KPIs
+/**
+ * Calcula os indicadores principais (KPIs) a partir de um conjunto de dados:
+ * total de veículos, receita total, preço médio, modelo/cidade/ano líderes.
+ */
+function computeKPIs(data) {
+  const total = data.length;
+  const totalRevenue = data.reduce((sum, r) => sum + r.price, 0);
+  const avgPrice = total ? totalRevenue / total : 0;
+
+  const topModelInfo = mode(data.map((r) => r.model));
+  const topCityInfo = mode(data.map((r) => r.city));
+  const topYearInfo = mode(data.map((r) => r.year));
+
+  return {
+    total,
+    totalRevenue,
+    avgPrice,
+    topModel: topModelInfo.value ?? '—',
+    topModelCount: topModelInfo.count,
+    topCity: topCityInfo.value ?? '—',
+    topCityCount: topCityInfo.count,
+    topYear: topYearInfo.value ?? '—',
+    topYearCount: topYearInfo.count
+  };
+}
+
+/** Renderiza os valores dos KPIs na interface, com animação de contagem. */
+function renderKPIs(kpis) {
+  animateCountUp(dom.kpiTotal, kpis.total, { formatter: formatNumber });
+  animateCountUp(dom.kpiRevenue, kpis.totalRevenue, { formatter: formatCurrency });
+  animateCountUp(dom.kpiAvgPrice, kpis.avgPrice, { formatter: formatCurrency });
+  dom.kpiTopModel.textContent = kpis.topModel;
+  dom.kpiTopCity.textContent = kpis.topCity;
+  dom.kpiTopYear.textContent = kpis.topYear;
+}
+// #endregion
+
+
+// #region Insights
+/**
+ * Deriva o painel de insights automáticos a partir dos KPIs já calculados:
+ * percentuais de participação do modelo e da cidade líderes, e ticket médio.
+ */
+function computeInsights(kpis) {
+  const modelShare = kpis.total ? (kpis.topModelCount / kpis.total) * 100 : 0;
+  const cityShare = kpis.total ? (kpis.topCityCount / kpis.total) * 100 : 0;
+
+  return {
+    topModel: kpis.topModel,
+    topCity: kpis.topCity,
+    topYear: kpis.topYear,
+    totalRevenue: kpis.totalRevenue,
+    ticketMedio: kpis.avgPrice,
+    modelShare,
+    cityShare
+  };
+}
+
+/** Renderiza os valores calculados no painel de Insights Automáticos. */
+function renderInsights(insights) {
+  dom.insightTopModel.textContent = insights.topModel;
+  dom.insightTopCity.textContent = insights.topCity;
+  dom.insightTopYear.textContent = insights.topYear;
+  dom.insightRevenue.textContent = formatCurrency(insights.totalRevenue);
+  dom.insightTicket.textContent = formatCurrency(insights.ticketMedio);
+  dom.insightModelShare.textContent = insights.modelShare.toFixed(1).replace('.', ',') + '%';
+  dom.insightCityShare.textContent = insights.cityShare.toFixed(1).replace('.', ',') + '%';
+}
+// #endregion
+
+
+// #region Charts
+// Paleta de cores do gráfico doughnut, derivada do tema Porsche (vermelho + cinzas).
+const doughnutPalette = ['#C7001E', '#8a8a8a', '#5c5c5c', '#e8384f', '#3d3d3d', '#f2637a', '#2a2a2a', '#ff98a6'];
+const GRID_COLOR = 'rgba(255,255,255,0.06)';
+const TEXT_COLOR = '#9a9a9e';
+
+/** Configura os padrões globais do Chart.js para o tema escuro da aplicação, adaptando o tamanho de fonte ao dispositivo. */
+function configureChartDefaults() {
+  Chart.defaults.font.family = "'Inter', sans-serif";
+  Chart.defaults.font.size = isMobileView() ? 10 : 12;
+  Chart.defaults.color = TEXT_COLOR;
+  Chart.defaults.plugins.tooltip.backgroundColor = 'rgba(20,20,22,0.95)';
+  Chart.defaults.plugins.tooltip.borderColor = 'rgba(199,0,30,0.4)';
+  Chart.defaults.plugins.tooltip.borderWidth = 1;
+  Chart.defaults.plugins.tooltip.padding = 10;
+  Chart.defaults.plugins.tooltip.titleColor = '#F5F5F5';
+  Chart.defaults.plugins.tooltip.bodyColor = '#F5F5F5';
+}
+
+/** Inicializa as 5 instâncias de gráficos vazias (sem dados) prontas para receber updates. */
+function initCharts() {
+  configureChartDefaults();
+
+  // Destroi instâncias anteriores, caso o usuário carregue um novo arquivo sem recarregar a página
+  Object.values(state.charts).forEach((c) => c?.destroy());
+
+  // Ajustes que variam conforme o dispositivo (celular vs desktop): legendas
+  // mais compactas, barras mais finas e rótulos do eixo X mais inclinados
+  // para caber em telas estreitas.
+  const mobile = isMobileView();
+  const legendBoxSize = mobile ? 9 : 12;
+  const legendFontSize = mobile ? 10 : 11;
+
+  // ---- 1. Combinado (barras + linha): Faturamento x Unidades Vendidas por Ano ----
+  // Dois eixos Y independentes: "y" (esquerdo) para unidades vendidas e "y1"
+  // (direito) para o faturamento, permitindo comparar as duas grandezas
+  // lado a lado apesar de escalas muito diferentes.
+  state.charts.revenueUnitsByYear = new Chart(document.getElementById('chartRevenueUnitsByYear').getContext('2d'), {
+    data: {
+      labels: [],
+      datasets: [
+        {
+          type: 'bar',
+          label: 'Unidades Vendidas',
+          data: [],
+          backgroundColor: 'rgba(255,255,255,0.16)',
+          borderRadius: 4,
+          maxBarThickness: mobile ? 28 : 46,
+          yAxisID: 'y',
+          order: 2
+        },
+        {
+          type: 'line',
+          label: 'Faturamento (R$)',
+          data: [],
+          borderColor: '#C7001E',
+          backgroundColor: 'rgba(199,0,30,0.15)',
+          tension: 0.35,
+          fill: true,
+          pointBackgroundColor: '#C7001E',
+          pointRadius: mobile ? 3 : 4,
+          pointHoverRadius: mobile ? 5 : 6,
+          yAxisID: 'y1',
+          order: 1
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          display: true,
+          position: mobile ? 'bottom' : 'top',
+          align: mobile ? 'center' : 'end',
+          labels: { color: TEXT_COLOR, boxWidth: legendBoxSize, padding: mobile ? 10 : 16, font: { size: legendFontSize } }
+        },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => ctx.dataset.yAxisID === 'y1'
+              ? `${ctx.dataset.label}: ${formatCurrency(ctx.parsed.y)}`
+              : `${ctx.dataset.label}: ${formatNumber(ctx.parsed.y)}`
+          }
+        }
+      },
+      scales: {
+        x: { grid: { color: GRID_COLOR }, ticks: { color: TEXT_COLOR } },
+        y: {
+          position: 'left',
+          beginAtZero: true,
+          grid: { color: GRID_COLOR },
+          ticks: { color: TEXT_COLOR, precision: 0 },
+          title: { display: !mobile, text: 'Unidades', color: TEXT_COLOR, font: { size: 11 } }
+        },
+        y1: {
+          position: 'right',
+          beginAtZero: true,
+          grid: { drawOnChartArea: false },
+          ticks: { color: TEXT_COLOR, callback: (v) => formatCurrency(v) },
+          title: { display: !mobile, text: 'Faturamento', color: TEXT_COLOR, font: { size: 11 } }
+        }
+      }
+    }
+  });
+
+  // ---- 2. Linha: Vendas por Ano ----
+  state.charts.line = new Chart(document.getElementById('chartSalesByYear').getContext('2d'), {
+    type: 'line',
+    data: { labels: [], datasets: [{
+      label: 'Vendas',
+      data: [],
+      borderColor: '#C7001E',
+      backgroundColor: 'rgba(199,0,30,0.15)',
+      tension: 0.35,
+      fill: true,
+      pointBackgroundColor: '#C7001E',
+      pointRadius: mobile ? 3 : 4,
+      pointHoverRadius: mobile ? 5 : 6
+    }]},
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: GRID_COLOR }, ticks: { color: TEXT_COLOR } },
+        y: { beginAtZero: true, grid: { color: GRID_COLOR }, ticks: { color: TEXT_COLOR, precision: 0 } }
+      }
+    }
+  });
+
+  // ---- 3. Barras horizontais: Top 10 Modelos ----
+  state.charts.modelsBar = new Chart(document.getElementById('chartTopModels').getContext('2d'), {
+    type: 'bar',
+    data: { labels: [], datasets: [{ label: 'Vendas', data: [], backgroundColor: '#C7001E', borderRadius: 4, maxBarThickness: mobile ? 16 : 22 }] },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { beginAtZero: true, grid: { color: GRID_COLOR }, ticks: { color: TEXT_COLOR, precision: 0 } },
+        y: { grid: { display: false }, ticks: { color: TEXT_COLOR } }
+      }
+    }
+  });
+
+  // ---- 4. Doughnut: Top Cidades ----
+  state.charts.citiesDoughnut = new Chart(document.getElementById('chartTopCities').getContext('2d'), {
+    type: 'doughnut',
+    data: { labels: [], datasets: [{ data: [], backgroundColor: doughnutPalette, borderColor: '#000', borderWidth: 2 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      cutout: '62%',
+      plugins: { legend: { position: 'bottom', labels: { color: TEXT_COLOR, boxWidth: legendBoxSize, padding: mobile ? 8 : 12, font: { size: legendFontSize } } } }
+    }
+  });
+
+  // ---- 5. Barras: Preço Médio por Modelo ----
+  state.charts.avgPriceBar = new Chart(document.getElementById('chartAvgPriceByModel').getContext('2d'), {
+    type: 'bar',
+    data: { labels: [], datasets: [{ label: 'Preço Médio', data: [], backgroundColor: '#8a8a8a', borderRadius: 4, maxBarThickness: mobile ? 22 : 34 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: (ctx) => formatCurrency(ctx.parsed.y) } }
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: { color: TEXT_COLOR, maxRotation: mobile ? 65 : 40, minRotation: mobile ? 65 : 0, autoSkip: true }
+        },
+        y: { beginAtZero: true, grid: { color: GRID_COLOR }, ticks: { color: TEXT_COLOR, callback: (v) => formatCurrency(v) } }
+      }
+    }
+  });
+}
+
+/** Recalcula e atualiza os 5 gráficos com base no conjunto de dados filtrado. */
+function updateCharts(data) {
+  updateRevenueUnitsByYearChart(data);
+  updateSalesByYearChart(data);
+  updateTopModelsChart(data);
+  updateTopCitiesChart(data);
+  updateAvgPriceByModelChart(data);
+}
+
+/**
+ * Atualiza o gráfico combinado "Faturamento x Unidades Vendidas por Ano":
+ * agrupa os registros por ano, contando as unidades vendidas e somando o
+ * faturamento de cada ano, e alimenta as duas séries (barras e linha).
+ */
+function updateRevenueUnitsByYearChart(data) {
+  const units = new Map();
+  const revenue = new Map();
+  for (const r of data) {
+    units.set(r.year, (units.get(r.year) || 0) + 1);
+    revenue.set(r.year, (revenue.get(r.year) || 0) + r.price);
+  }
+  const years = [...units.keys()].sort((a, b) => a - b);
+
+  const chart = state.charts.revenueUnitsByYear;
+  chart.data.labels = years;
+  chart.data.datasets[0].data = years.map((y) => units.get(y));
+  chart.data.datasets[1].data = years.map((y) => Math.round(revenue.get(y)));
+  chart.update();
+}
+
+/** Atualiza o gráfico de linha "Vendas por Ano" (contagem de registros por ano). */
+function updateSalesByYearChart(data) {
+  const counts = new Map();
+  for (const r of data) counts.set(r.year, (counts.get(r.year) || 0) + 1);
+  const years = [...counts.keys()].sort((a, b) => a - b);
+
+  const chart = state.charts.line;
+  chart.data.labels = years;
+  chart.data.datasets[0].data = years.map((y) => counts.get(y));
+  chart.update();
+}
+
+/** Atualiza o gráfico de barras horizontais "Top 10 Modelos" (contagem por modelo). */
+function updateTopModelsChart(data) {
+  const counts = new Map();
+  for (const r of data) counts.set(r.model, (counts.get(r.model) || 0) + 1);
+  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).reverse();
+
+  const chart = state.charts.modelsBar;
+  chart.data.labels = sorted.map((e) => e[0]);
+  chart.data.datasets[0].data = sorted.map((e) => e[1]);
+  chart.update();
+}
+
+/** Atualiza o gráfico doughnut "Top Cidades" (contagem por cidade, top 8). */
+function updateTopCitiesChart(data) {
+  const counts = new Map();
+  for (const r of data) counts.set(r.city, (counts.get(r.city) || 0) + 1);
+  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+
+  const chart = state.charts.citiesDoughnut;
+  chart.data.labels = sorted.map((e) => e[0]);
+  chart.data.datasets[0].data = sorted.map((e) => e[1]);
+  chart.update();
+}
+
+/** Atualiza o gráfico de barras "Preço Médio por Modelo", para os 10 modelos mais vendidos. */
+function updateAvgPriceByModelChart(data) {
+  const sums = new Map();
+  const counts = new Map();
+  for (const r of data) {
+    sums.set(r.model, (sums.get(r.model) || 0) + r.price);
+    counts.set(r.model, (counts.get(r.model) || 0) + 1);
+  }
+
+  const topModels = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map((e) => e[0]);
+  const avgEntries = topModels
+    .map((m) => [m, sums.get(m) / counts.get(m)])
+    .sort((a, b) => b[1] - a[1]);
+
+  const chart = state.charts.avgPriceBar;
+  chart.data.labels = avgEntries.map((e) => e[0]);
+  chart.data.datasets[0].data = avgEntries.map((e) => Math.round(e[1]));
+  chart.update();
+}
+// #endregion
+
+
+// #region Table
+// Tradução da interface do DataTables para português (pt-BR), sem dependência externa.
+const PT_BR_LANGUAGE = {
+  sEmptyTable: 'Nenhum registro encontrado',
+  sInfo: 'Mostrando de _START_ até _END_ de _TOTAL_ registros',
+  sInfoEmpty: 'Mostrando 0 até 0 de 0 registros',
+  sInfoFiltered: '(Filtrados de _MAX_ registros)',
+  sInfoThousands: '.',
+  sLengthMenu: '_MENU_ resultados por página',
+  sLoadingRecords: 'Carregando...',
+  sProcessing: 'Processando...',
+  sZeroRecords: 'Nenhum registro encontrado',
+  oPaginate: { sNext: 'Próximo', sPrevious: 'Anterior', sFirst: 'Primeiro', sLast: 'Último' },
+  oAria: {
+    sSortAscending: ': ative para ordenar a coluna de forma crescente',
+    sSortDescending: ': ative para ordenar a coluna de forma decrescente'
+  }
+};
+
+/**
+ * Inicializa a DataTable exibindo Modelo, Ano e Preço, agrupados por Cidade.
+ * A coluna "Cidade" fica oculta nas linhas individuais (índice 2, ainda
+ * usado internamente para ordenação) pois seu valor passa a ser exibido
+ * uma única vez no cabeçalho de cada grupo, junto da contagem de veículos
+ * e da receita somada do grupo.
+ *
+ * O agrupamento é feito de forma nativa (sem plugin RowGroup), inserindo
+ * manualmente uma linha de cabeçalho a cada mudança de cidade dentro da
+ * página atual — técnica clássica documentada pelo próprio DataTables.
+ *
+ * A busca própria do DataTables ('f') é desabilitada em favor do filtro de
+ * "Pesquisa Rápida" já existente no painel de filtros.
+ */
+function initDataTable() {
+  if (state.dataTable) {
+    state.dataTable.destroy();
+    document.querySelector('#dataTable tbody').innerHTML = '';
+  }
+
+  // Em celulares, uma página com menos linhas reduz a rolagem vertical
+  // necessária para navegar pela tabela.
+  const mobile = isMobileView();
+
+  state.dataTable = $('#dataTable').DataTable({
+    data: [],
+    dom: 'lrtip',
+    columns: [
+      { data: 'model', title: 'Modelo' },
+      { data: 'year', title: 'Ano' },
+      { data: 'city', title: 'Cidade', visible: false },
+      { data: 'price', title: 'Preço', render: (d) => formatCurrency(d) }
+    ],
+    // Ordena por cidade primeiro (mantém os grupos contíguos) e, dentro de
+    // cada cidade, do maior para o menor preço.
+    order: [[2, 'asc'], [3, 'desc']],
+    pageLength: mobile ? 5 : 10,
+    lengthMenu: mobile ? [5, 10, 25] : [10, 25, 50, 100],
+    language: PT_BR_LANGUAGE,
+    drawCallback: insertCityGroupHeaders
+  });
+}
+
+/**
+ * Callback de renderização da DataTable: percorre as linhas da página atual
+ * e insere, sempre que a cidade muda em relação à linha anterior, uma linha
+ * de cabeçalho de grupo com o nome da cidade, a quantidade de veículos e a
+ * receita total daquele grupo.
+ */
+function insertCityGroupHeaders(settings) {
+  const api = this.api ? this.api() : new $.fn.dataTable.Api(settings);
+  const rowNodes = api.rows({ page: 'current' }).nodes();
+  const rowsData = api.rows({ page: 'current' }).data();
+  const visibleColumnCount = api.columns(':visible').count();
+
+  let lastCity = null;
+
+  for (let i = 0; i < rowsData.length; i++) {
+    const city = rowsData[i].city;
+    if (city === lastCity) continue;
+
+    // Calcula a quantidade de veículos e a receita somada deste grupo,
+    // olhando à frente enquanto a cidade permanecer a mesma.
+    let count = 0;
+    let revenue = 0;
+    for (let j = i; j < rowsData.length && rowsData[j].city === city; j++) {
+      count++;
+      revenue += rowsData[j].price;
+    }
+
+    const groupLabel = `${count} ${count === 1 ? 'veículo' : 'veículos'} · ${formatCurrency(revenue)}`;
+    $(rowNodes[i]).before(
+      `<tr class="group-row"><td colspan="${visibleColumnCount}">` +
+        `<span class="group-city">${city}</span>` +
+        `<span class="group-meta">${groupLabel}</span>` +
+      `</td></tr>`
+    );
+    lastCity = city;
+  }
+}
+
+/** Substitui os dados exibidos na DataTable pelo conjunto filtrado atual. */
+function updateDataTable(data) {
+  state.dataTable.clear();
+  state.dataTable.rows.add(data);
+  state.dataTable.draw();
+}
+// #endregion
+
+
+// #region Loading UI
+/** Exibe o overlay de carregamento com a mensagem informada. */
+function showLoading(message = 'Carregando...') {
+  dom.loadingText.textContent = message;
+  dom.loadingOverlay.classList.add('active');
+}
+
+/** Oculta o overlay de carregamento. */
+function hideLoading() {
+  dom.loadingOverlay.classList.remove('active');
+}
+// #endregion
+
+
+// #region Event Listeners & Init
+/** Registra todos os listeners de eventos da aplicação. */
+function initEventListeners() {
+  // Filtros: qualquer alteração reaplica a filtragem completa
+  dom.filterModel.addEventListener('change', applyFilters);
+  dom.filterCity.addEventListener('change', applyFilters);
+  dom.filterYearStart.addEventListener('change', applyFilters);
+  dom.filterYearEnd.addEventListener('change', applyFilters);
+  dom.filterSearch.addEventListener('input', debounce(applyFilters, 300));
+  dom.btnClearFilters.addEventListener('click', clearFilters);
+}
+
+/**
+ * Ponto de entrada da aplicação, executado quando o DOM está pronto.
+ * Não há campo de upload no dashboard: os dados incorporados (EMBEDDED_DATA)
+ * são carregados automaticamente assim que a página abre.
+ */
+function init() {
+  cacheDom();
+  initEventListeners();
+  initResponsiveListener();
+  loadEmbeddedData();
+}
+
+document.addEventListener('DOMContentLoaded', init);
+// #endregion
+</script>
+</body>
+</html>
